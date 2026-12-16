@@ -81,15 +81,18 @@ class DesireHelper:
 
         blindspot_detected = ((carstate.leftBlindspot and self.lane_change_direction == LaneChangeDirection.left) or
                               (carstate.rightBlindspot and self.lane_change_direction == LaneChangeDirection.right))
+        bsm_unavailable = bool(getattr(carstate, "bsmUnavailable", False))
         if not (self.policy.auto_lane_change and engaged and auto_evidence and not blindspot_detected and
-                not self.auto_signal_blocked):
+                not bsm_unavailable and not self.auto_signal_blocked):
           self.pre_lane_change_timer = 0.0
         else:
           self.pre_lane_change_timer += DT_MDL
-        auto_ready = (self.policy.auto_lane_change and engaged and auto_evidence and not self.auto_signal_blocked and
-                      self.pre_lane_change_timer >= self.policy.auto_delay_s)
+        auto_ready = (self.policy.auto_lane_change and engaged and auto_evidence and not bsm_unavailable and
+                      not self.auto_signal_blocked and self.pre_lane_change_timer >= self.policy.auto_delay_s)
         if blindspot_detected:
           self.auto_status = "blindspotBlocked"
+        elif bsm_unavailable:
+          self.auto_status = "manualRequired"
         elif self.policy.auto_lane_change and engaged:
           self.auto_status = "waitingForDelay" if auto_evidence and not self.auto_signal_blocked else "laneUnavailable"
 

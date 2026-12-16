@@ -146,6 +146,31 @@ class DesireHelperPreferencesTests(unittest.TestCase):
     observed(helper, car())
     self.assertEqual(observed(helper, car(rightBlinker=True))[0], log.LaneChangeState.preLaneChange)
 
+  def test_bsm_unavailable_inhibits_auto_lane_change_but_allows_manual_nudge(self):
+    policy = LaneChangePolicy(True, 0.0, False, True, 0.0, 3.0)
+    helper = DesireHelper(policy)
+    left_no_bsm = car(leftBlinker=True, bsmUnavailable=True)
+    for _ in range(10):
+      helper.update(left_no_bsm, True, 1.0, auto_evidence=True, engaged=True)
+    self.assertEqual(helper.lane_change_state, log.LaneChangeState.preLaneChange)
+    self.assertEqual(helper.desire, log.Desire.none)
+    self.assertEqual(helper.auto_status, "manualRequired")
+
+    # Manual steering nudge still works when BSM is unavailable
+    helper.update(car(leftBlinker=True, bsmUnavailable=True, steeringPressed=True, steeringTorque=1),
+                  True, 1.0, auto_evidence=True, engaged=True)
+    self.assertEqual((helper.lane_change_state, helper.desire),
+                     (log.LaneChangeState.laneChangeStarting, log.Desire.laneChangeLeft))
+
+    # Once BSM recovers, auto lane change works again on the next signal
+    recovered = DesireHelper(policy)
+    recovered.update(car(leftBlinker=True, bsmUnavailable=True), True, 1.0, auto_evidence=True, engaged=True)
+    recovered.update(car(leftBlinker=True, bsmUnavailable=True), True, 1.0, auto_evidence=True, engaged=True)
+    self.assertEqual(recovered.lane_change_state, log.LaneChangeState.preLaneChange)
+    recovered.update(car(leftBlinker=True, bsmUnavailable=False), True, 1.0, auto_evidence=True, engaged=True)
+    self.assertEqual((recovered.lane_change_state, recovered.desire),
+                     (log.LaneChangeState.laneChangeStarting, log.Desire.laneChangeLeft))
+
 
 if __name__ == "__main__":
   unittest.main()
